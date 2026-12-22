@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Me conviene · precios por unidad de Walmart</title>
+<meta name="theme-color" content="#0b5d3b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="cabecera">
+  <div class="cab-txt">
+    <h1>Me conviene</h1>
+    <p class="sub" id="sub"></p>
+  </div>
+  <span class="sello" id="sello">datos reales</span>
+</header>
+
+<main>
+  <section id="v-ofertas" class="vista activa">
+    <div class="resumen" id="resumen"></div>
+    <div class="chips" id="chips-ofertas"></div>
+    <div id="lista-ofertas" class="tarjetas"></div>
+  </section>
+
+  <section id="v-comparar" class="vista">
+    <p class="intro">Mismo tipo de producto, ordenado por lo que cuesta el litro, el kilo o la pieza. La presentación grande no siempre es la más barata.</p>
+    <label class="campo">
+      <span>Categoría</span>
+      <select id="sel-categoria"></select>
+    </label>
+    <div id="dato-categoria" class="dato"></div>
+    <div id="lista-comparar" class="tarjetas"></div>
+  </section>
+
+  <section id="v-ofertas2" class="vista" hidden></section>
+
+  <section id="v-lista" class="vista">
+    <p class="intro">Lo que necesitas. Se cruza con lo que hay hoy en tu tienda y te dice cuál presentación te conviene.</p>
+    <form id="form-articulo" class="campo-fila">
+      <input id="nuevo-articulo" type="text" placeholder="Ej. leche, papel higiénico" autocomplete="off" aria-label="Agregar artículo a mi lista">
+      <button type="submit">Agregar</button>
+    </form>
+    <div id="lista-compras"></div>
+  </section>
+
+  <section id="v-fuente" class="vista">
+    <h2>De dónde salen estos precios</h2>
+    <dl id="meta" class="meta"></dl>
+    <h2>Qué no se pudo comparar</h2>
+    <p class="intro" id="sin-dato-intro"></p>
+    <ul id="sin-dato" class="simple"></ul>
+    <h2>Cómo se calcula</h2>
+    <ul class="simple">
+      <li><strong>Precio por unidad:</strong> precio ÷ contenido neto del título (litros, kilos o piezas). Si el título no dice el contenido, no se calcula: va a «falta el tamaño».</li>
+      <li><strong>Semáforo:</strong> compara el precio por unidad contra la mediana de su categoría, en la misma unidad. Hasta 15% abajo: conviene. Entre 15% abajo y 15% arriba: está igual. Más de 15% arriba: está caro.</li>
+      <li><strong>Promoción:</strong> solo cuando Walmart muestra un precio anterior mayor. El descuento es contra ese precio anterior, no contra un precio que supongamos.</li>
+      <li><strong>Historial:</strong> cada cosecha se guarda con fecha y tienda. Hoy es la primera, así que la app dice «primera vez que lo vemos» en vez de inventar una tendencia.</li>
+    </ul>
+    <h2>Lo que esta app no hace</h2>
+    <ul class="simple">
+      <li>No entra a tu cuenta de Walmart ni guarda tus datos. Lee la tienda en línea como lo haría una persona, sin sesión y sin carrito.</li>
+      <li>No promete el precio de la caja: es el precio publicado para esta tienda en el momento de la captura.</li>
+      <li>No cubre todo el catálogo. Cubre las categorías que se cosecharon, y lo dice arriba.</li>
+    </ul>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button class="tab activo" data-vista="v-ofertas" role="tab">Ofertas</button>
+  <button class="tab" data-vista="v-comparar" role="tab">Comparar</button>
+  <button class="tab" data-vista="v-lista" role="tab">Mi lista</button>
+  <button class="tab" data-vista="v-fuente" role="tab">Fuente</button>
+</nav>
+
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
