@@ -1,0 +1,10 @@
+{
+  "fecha": "2026-12-23",
+  "reconstruido": false,
+  "cargas": [
+    {"hora_utc": "2026-12-23T15:40:55Z", "que": "tienda 3929, abrir y guardar como mi tienda"},
+    {"hora_utc": "2026-12-23T15:41:41Z", "que": "busqueda leche"},
+    {"hora_utc": "2026-12-23T15:46:08Z", "que": "busqueda detergente"}
+  ],
+  "nota": "Dos busquedas separadas 4 minutos 27 segundos. En la segunda, la navegacion paso por /blocked y la pagina se recupero sola; por la regla de la bitacora se paro ahi y no se siguio cosechando."
+}
