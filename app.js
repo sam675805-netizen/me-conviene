@@ -367,6 +367,72 @@
     return "<li>" + esc(p.titulo) + " · " + money(p.precio) + "</li>";
   }).join("");
 
+  // Aviso de actualizacion en tiempo real: compara lo que trae la pagina con lo que
+  // ya esta enviado al repositorio. Sin llaves ni tokens.
+  (function vigilarActualizacion() {
+    var el = document.getElementById("estado-captura");
+    var RAW = "https://raw.githubusercontent.com/sam675805-netizen/me-conviene/main/datos.js";
+    var API = "https://api.github.com/repos/sam675805-netizen/me-conviene/commits?path=datos.js&per_page=1";
+    var aviso = false;
+
+    function cargada() { return (meta.fecha || "") + "|" + (meta.hora || ""); }
+
+    function fechaTxt(d) {
+      return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "") +
+        ", " + d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false }) + " h";
+    }
+
+    function pintar(cuando) {
+      if (!el) return;
+      aviso = true;
+      el.className = "estado-captura estado-tarde";
+      el.innerHTML = "Hay una actualización enviada a GitHub" + (cuando ? " el <strong>" + cuando + "</strong>" : "") +
+        ". La página sigue mostrando la última captura publicada" +
+        (meta.fecha ? " (del <strong>" + fechaLarga(meta.fecha) + ", " + (meta.hora || "") + " h</strong>)" : "") +
+        ". Se recargará sola en cuanto el sitio sirva los datos nuevos.";
+    }
+
+    function leerCaptura(txt) {
+      var m = txt.match(/window\.CAPTURA = (\{.*?\});\n/);
+      if (!m) return null;
+      try { var d = JSON.parse(m[1]).meta || {}; return (d.fecha || "") + "|" + (d.hora || ""); } catch (e) { return null; }
+    }
+
+    function revisar() {
+      if (!navigator.onLine) return;          // sin internet no se inventa nada
+      var cuando = "";
+      fetch(API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.length && d[0].commit && d[0].commit.committer) {
+            cuando = fechaTxt(new Date(d[0].commit.committer.date));
+          }
+          return fetch(RAW + "?t=" + Date.now(), { cache: "no-store" });
+        })
+        .then(function (r) { return r.ok ? r.text() : null; })
+        .then(function (txt) {
+          if (!txt) return;
+          var enRepo = leerCaptura(txt);
+          if (!enRepo || enRepo === cargada()) return;   // lo que hay en el repositorio es lo que se ve
+          pintar(cuando);
+          // ¿el sitio ya sirve esa version? se pregunta sin cache y, si si, se recarga
+          fetch("datos.js?t=" + Date.now(), { cache: "no-store" })
+            .then(function (r) { return r.text(); })
+            .then(function (servido) {
+              if (leerCaptura(servido) && leerCaptura(servido) !== cargada()) {
+                location.replace(location.pathname + "?v=" + Date.now());
+              }
+            })
+            .catch(function () {});
+        })
+        .catch(function () {});   // si GitHub no contesta, queda la linea por hora
+    }
+
+    revisar();
+    setInterval(function () { if (!document.hidden) revisar(); }, 120000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) revisar(); });
+  })();
+
   // Buscador instantaneo
   var buscador = document.getElementById("buscar");
   var listaBusqueda = document.getElementById("lista-busqueda");
