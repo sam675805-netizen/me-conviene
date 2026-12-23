@@ -98,7 +98,28 @@
   <button class="tab" data-vista="v-fuente" role="tab">Fuente</button>
 </nav>
 
-<script src="datos.js"></script>
-<script src="app.js"></script>
+<script>
+// Los datos se piden con marca de tiempo: asi una version recien publicada no se queda pegada
+// en la cache del telefono. Sin internet, el service worker entrega la copia guardada.
+(function () {
+  function arrancar() {
+    var s = document.createElement("script");
+    s.src = "app.js";
+    document.body.appendChild(s);
+  }
+  function guardada() {
+    var c = document.createElement("script");
+    c.src = "datos.js";
+    c.onload = arrancar;
+    c.onerror = arrancar;
+    document.body.appendChild(c);
+  }
+  var d = document.createElement("script");
+  d.src = "datos.js?t=" + Date.now();
+  d.onload = arrancar;
+  d.onerror = guardada;
+  document.body.appendChild(d);
+})();
+</script>
 </body>
 </html>
