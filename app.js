@@ -450,7 +450,6 @@
     revisar();
     programar();
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { clearTimeout(temporizador); revisar(); } });
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) { clearTimeout(temporizador); revisar(); } });
   })();
 
   // Buscador instantaneo
