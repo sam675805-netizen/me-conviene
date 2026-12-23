@@ -28,8 +28,37 @@
   var promos = P.filter(function (p) { return p.descuento_pct != null; });
 
   document.getElementById("sub").textContent =
-    "Walmart · " + (meta.tienda || "tienda") + " · " + fechaLarga(meta.fecha) + ", " + (meta.hora || "") + " h" +
+    "Walmart · " + (meta.tienda || "tienda") +
     (meta.precios_anteriores ? " · " + meta.precios_de_hoy + " precios de hoy, " + meta.precios_anteriores + " de la captura anterior" : "");
+
+  // Estado de la captura: dice lo que la página sabe de sí misma, sin pedir internet.
+  (function estadoCaptura() {
+    var el = document.getElementById("estado-captura");
+    if (!el) return;
+    var HORA_CAPTURA = 9, MIN_CAPTURA = 30;   // el horario de la cosecha
+    var partes = String(meta.fecha || "").split("-").map(Number);
+    if (!partes[0]) { el.textContent = "No hay captura registrada."; return; }
+    var horaPartes = String(meta.hora || "00:00").split(":").map(Number);
+    var ultima = new Date(partes[0], partes[1] - 1, partes[2], horaPartes[0] || 0, horaPartes[1] || 0);
+
+    var proxima = new Date(ultima.getFullYear(), ultima.getMonth(), ultima.getDate() + 1, HORA_CAPTURA, MIN_CAPTURA);
+    while (proxima <= ultima) proxima = new Date(proxima.getTime() + 24 * 3600 * 1000);
+
+    var ahora = new Date();
+    var fmtFecha = function (d) {
+      return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "") +
+        ", " + d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false }) + " h";
+    };
+
+    if (ahora >= proxima) {
+      el.className = "estado-captura estado-tarde";
+      el.innerHTML = "Última captura publicada: <strong>" + fmtFecha(ultima) + "</strong>. " +
+        "La del " + fmtFecha(proxima) + " está <strong>en proceso</strong>: la página sigue mostrando los datos de la última captura publicada, todavía no hay precios nuevos.";
+    } else {
+      el.className = "estado-captura";
+      el.innerHTML = "Última captura: <strong>" + fmtFecha(ultima) + "</strong> · Próxima: <strong>" + fmtFecha(proxima) + "</strong>";
+    }
+  })();
 
   // Resumen
   function cuenta(s) { return promos.filter(function (p) { return p.semaforo === s; }).length; }

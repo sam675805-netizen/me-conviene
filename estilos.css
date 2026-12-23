@@ -160,3 +160,11 @@ ul.simple li{margin-bottom:6px}
 }
 
 .nota-vieja{color:var(--ambar); font-weight:600}
+
+.estado-captura{
+  margin:6px 0 0; font-size:11.5px; line-height:1.35; color:#dff0e6;
+  border-top:1px solid #ffffff33; padding-top:6px;
+}
+.estado-captura strong{color:#fff}
+.estado-tarde{color:#ffe6b3}
+.estado-tarde strong{color:#fff}
