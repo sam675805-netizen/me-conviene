@@ -408,55 +408,48 @@
       return f[1] + "|" + h[1] + "|" + (p ? p[1] : "");
     }
 
+    var T0 = Date.now();            // cuando se abrio esta pagina
     var cuandoPush = "";
     var temporizador = null;
-
-    function horaPush(cb) {
-      // el tiempo del envio se pregunta solo cuando de verdad hay algo nuevo (no se gasta el limite de GitHub)
-      fetch(API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (d && d.length && d[0].commit && d[0].commit.committer && d[0].commit.committer.date) {
-            cuandoPush = fechaTxt(new Date(d[0].commit.committer.date));
-          }
-          cb();
-        })
-        .catch(function () { cb(); });
-    }
 
     function programar() {
       clearTimeout(temporizador);
       temporizador = setTimeout(function () {
         if (!document.hidden) revisar(); else programar();
-      }, aviso ? 15000 : 40000);
+      }, aviso ? 20000 : 75000);
     }
 
+    // Lo que de verdad importa: ¿el sitio ya sirve datos distintos a los que tiene esta pagina?
+    // Si si, se recarga. Si no, se le pregunta a GitHub por el ultimo envio del archivo de datos.
     function revisar() {
       if (!navigator.onLine) { programar(); return; }   // sin internet no se inventa nada
-      fetch(RAW + "?t=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.text() : null; })
-        .then(function (txt) {
-          if (!txt) { programar(); return; }
-          var enRepo = leerCaptura(txt);
-          if (!enRepo || enRepo === cargada()) { programar(); return; }   // el repositorio tiene lo mismo que se ve
-          var seguir = function () {
-            pintar(cuandoPush);
-            // ¿el sitio ya sirve esa version? se pregunta sin cache; solo se recarga si sirve lo mismo que el repositorio
-            fetch("datos.js?t=" + Date.now(), { cache: "no-store" })
-              .then(function (r) { return r.text(); })
-              .then(function (servido) {
-                if (leerCaptura(servido) === enRepo) location.replace(location.pathname + "?v=" + Date.now());
-                else programar();
-              })
-              .catch(function () { programar(); });
-          };
-          if (cuandoPush) seguir(); else horaPush(seguir);
+      fetch("datos.js?t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.text(); })
+        .then(function (servido) {
+          var enSitio = leerCaptura(servido);
+          if (enSitio && enSitio !== cargada()) {
+            location.replace(location.pathname + "?v=" + Date.now());
+            return;
+          }
+          fetch(API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (d && d.length && d[0] && d[0].commit && d[0].commit.committer && d[0].commit.committer.date) {
+                var cuando = new Date(d[0].commit.committer.date);
+                var pub = meta.publicado ? new Date(meta.publicado) : null;
+                var referencia = (pub && !isNaN(pub.getTime())) ? pub.getTime() : T0;
+                if (!isNaN(cuando.getTime()) && cuando.getTime() > referencia + 5000) pintar(fechaTxt(cuando));
+              }
+              programar();
+            })
+            .catch(function () { programar(); });
         })
         .catch(function () { programar(); });   // si GitHub no contesta, queda la linea por hora
     }
 
     revisar();
     programar();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { clearTimeout(temporizador); revisar(); } });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { clearTimeout(temporizador); revisar(); } });
   })();
 
