@@ -19,9 +19,21 @@
 
 <main>
   <section id="v-ofertas" class="vista activa">
+    <label class="buscador">
+      <input id="buscar" type="search" placeholder="Buscar: leche, papel, aceite…" autocomplete="off" aria-label="Buscar producto">
+    </label>
+    <div id="lista-busqueda" class="tarjetas" hidden></div>
+    <div id="bloque-ofertas">
+    <div class="veredicto" id="veredicto"></div>
+    <p class="ejemplo" id="ejemplo"></p>
     <div class="resumen" id="resumen"></div>
     <div class="chips" id="chips-ofertas"></div>
+    <h2 class="titulo-seccion" id="titulo-si"></h2>
     <div id="lista-ofertas" class="tarjetas"></div>
+    <button id="btn-resto" class="boton-resto" hidden></button>
+    <h2 class="titulo-seccion" id="titulo-resto" hidden>El resto de las promociones</h2>
+    <div id="lista-resto" class="tarjetas" hidden></div>
+    </div>
   </section>
 
   <section id="v-comparar" class="vista">
@@ -51,10 +63,12 @@
     <h2>Qué no se pudo comparar</h2>
     <p class="intro" id="sin-dato-intro"></p>
     <ul id="sin-dato" class="simple"></ul>
+    <h2>¿La oferta es oferta?</h2>
+    <p class="intro" id="verdad-oferta"></p>
     <h2>Cómo se calcula</h2>
     <ul class="simple">
       <li><strong>Precio por unidad:</strong> precio ÷ contenido neto del título (litros, kilos o piezas). Si el título no dice el contenido, no se calcula: va a «falta el tamaño».</li>
-      <li><strong>Semáforo:</strong> compara el precio por unidad contra la mediana de su categoría, en la misma unidad. Hasta 15% abajo: conviene. Entre 15% abajo y 15% arriba: está igual. Más de 15% arriba: está caro.</li>
+      <li><strong>Semáforo:</strong> compara el precio por unidad contra la mediana de su categoría, en la misma unidad. <strong>La mediana la calculamos nosotros</strong> con los precios de esta captura: ese juicio es de la app, no de Walmart. Hasta 15% abajo: conviene. Entre 15% abajo y 15% arriba: está igual. Más de 15% arriba: está caro.</li>
       <li><strong>Promoción:</strong> solo cuando Walmart muestra un precio anterior mayor. El descuento es contra ese precio anterior, no contra un precio que supongamos.</li>
       <li><strong>Historial:</strong> cada cosecha se guarda con fecha y tienda. Hoy es la primera, así que la app dice «primera vez que lo vemos» en vez de inventar una tendencia.</li>
     </ul>
@@ -66,6 +80,15 @@
     </ul>
   </section>
 </main>
+
+<div id="grupo" class="modal" hidden>
+  <div class="modal-caja">
+    <button id="grupo-cerrar" class="modal-cerrar">Cerrar</button>
+    <h2 id="grupo-titulo"></h2>
+    <p class="intro" id="grupo-sub"></p>
+    <div id="grupo-lista" class="tarjetas"></div>
+  </div>
+</div>
 
 <nav class="tabs" role="tablist">
   <button class="tab activo" data-vista="v-ofertas" role="tab">Ofertas</button>

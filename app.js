@@ -8,9 +8,9 @@
   var U = { l: "litro", kg: "kilo", pza: "pieza" };
   var SEM = {
     conviene: ["CONVIENE", "s-ok"],
-    igual: ["ESTÁ IGUAL", "s-mid"],
-    caro: ["ESTÁ CARO", "s-bad"],
-    sin_comparacion: ["SIN CON QUÉ COMPARAR", "s-na"],
+    igual: ["ESTÁ EN LO NORMAL", "s-mid"],
+    caro: ["NO CONVIENE", "s-bad"],
+    sin_comparacion: ["SIN COMPARACIÓN", "s-na"],
     sin_dato: ["FALTA EL TAMAÑO", "s-na"]
   };
   function money(n) { return n == null ? "—" : nf.format(n); }
@@ -60,15 +60,39 @@
   function tarjeta(p, mostrarDescuento) {
     var sem = SEM[p.semaforo] || SEM.sin_comparacion;
     var hist = (HIST.productos || {})[p.id] || [];
-    var notaHist = hist.length > 1 ? "Visto " + hist.length + " veces desde " + fechaLarga(hist[0].fecha) : "Primera vez que lo vemos";
+    var notaHist;
+    if (hist.length > 1) {
+      var prev = hist[hist.length - 2];
+      var dif = Math.round((p.precio - prev.precio) * 100) / 100;
+      if (Math.abs(dif) < 0.01) {
+        notaHist = "Igual que lo que viste el " + fechaLarga(prev.fecha);
+      } else if (dif < 0) {
+        notaHist = "Bajó " + money(-dif) + " (" + Math.round((-dif / prev.precio) * 100) + "%) frente a lo que tú has visto el " + fechaLarga(prev.fecha);
+      } else {
+        notaHist = "Subió " + money(dif) + " (" + Math.round((dif / prev.precio) * 100) + "%) desde el " + fechaLarga(prev.fecha);
+      }
+    } else {
+      notaHist = "Primera vez que lo vemos";
+    }
     var unidad = p.precio_unidad != null
       ? money(p.precio_unidad) + " por " + (U[p.unidad] || "unidad") + " (" + esc(p.medida) + ")"
       : "Falta el tamaño en el título";
     var mediana = "";
     if (p.vs_mediana != null) {
       var signo = p.vs_mediana > 0 ? "+" : "";
-      mediana = '<div class="nota">' + signo + p.vs_mediana + "% frente a la mediana de su categoría</div>";
+      mediana = '<div class="nota">' + signo + p.vs_mediana + "% frente a la mediana de su tipo</div>";
     }
+    var puesto = "";
+    if (p.pos_tipo && p.n_tipo && p.tipo) {
+      var etiqueta = p.pos_tipo === 1
+        ? "La más barata de " + p.n_tipo + " del mismo tipo"
+        : "Puesto " + p.pos_tipo + " de " + p.n_tipo + " por precio por " + (U[p.unidad] || "unidad");
+      puesto = '<button class="puesto" data-tipo="' + esc(p.tipo) + '" data-id="' + esc(p.id) + '">' +
+        etiqueta + " · ver los " + p.n_tipo + "</button>";
+    } else if (p.semaforo === "sin_comparacion") {
+      puesto = '<div class="nota">' + esc(p.motivo || "no hay con qué compararlo") + "</div>";
+    }
+    var avisoPaquete = p.aviso_paquete ? '<div class="aviso-falso">' + esc(p.aviso_paquete) + "</div>" : "";
     return '<article class="tarjeta">' +
       (p.img ? '<img src="' + esc(p.img) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : "") +
       '<div class="cuerpo">' +
@@ -79,6 +103,11 @@
         "</div>" +
         '<div class="unidad">' + unidad + "</div>" +
         '<span class="semaforo ' + sem[1] + '">' + sem[0] + "</span>" +
+        ((p.descuento_pct != null && p.semaforo === "caro" && p.vs_mediana != null)
+          ? '<div class="aviso-falso">La rebaja existe, pero el precio sigue ' + p.vs_mediana + "% arriba de la mediana de su tipo.</div>"
+          : "") +
+        avisoPaquete +
+        puesto +
         mediana +
         '<div class="nota">' + esc(notaHist) + " · " + esc(p.categoria) + "</div>" +
         (p.url ? '<a class="ver" href="' + esc(p.url) + '" target="_blank" rel="noopener">Ver en Walmart</a>' : "") +
@@ -94,10 +123,101 @@
       if (d !== 0) return d;
       return (b.descuento_pct || 0) - (a.descuento_pct || 0);
     });
+    var si = l.filter(function (p) { return p.semaforo === "conviene"; });
+    var resto = l.filter(function (p) { return p.semaforo !== "conviene"; });
     var cont = document.getElementById("lista-ofertas");
-    cont.innerHTML = l.length ? l.map(function (p) { return tarjeta(p, true); }).join("")
-      : '<p class="intro">No hay promociones en esta categoría con la captura de hoy.</p>';
+    cont.innerHTML = si.length ? si.map(function (p) { return tarjeta(p, true); }).join("")
+      : '<p class="intro">Hoy ninguna promoción de esta categoría queda por debajo de la mediana de su categoría. Abajo está el resto, con su razón.</p>';
+    var tsi = document.getElementById("titulo-si");
+    tsi.textContent = si.length
+      ? "Valen la pena hoy: " + si.length + " de " + l.length
+      : "Ninguna vale la pena hoy (" + l.length + " promociones)";
+    var btn = document.getElementById("btn-resto");
+    var tresto = document.getElementById("titulo-resto");
+    var lresto = document.getElementById("lista-resto");
+    if (!resto.length) {
+      btn.hidden = true; tresto.hidden = true; lresto.hidden = true; lresto.innerHTML = "";
+      return;
+    }
+    btn.hidden = false;
+    btn.textContent = (lresto.hidden ? "Ver las otras " : "Ocultar las otras ") + resto.length + " promociones";
+    btn.onclick = function () {
+      lresto.hidden = !lresto.hidden;
+      tresto.hidden = lresto.hidden;
+      btn.textContent = (lresto.hidden ? "Ver las otras " : "Ocultar las otras ") + resto.length + " promociones";
+      if (!lresto.hidden) lresto.innerHTML = resto.map(function (p) { return tarjeta(p, true); }).join("");
+    };
+    if (!lresto.hidden) { lresto.innerHTML = resto.map(function (p) { return tarjeta(p, true); }).join(""); tresto.hidden = false; }
   }
+
+  var STOP = { "caja": 1, "con": 1, "para": 1, "pack": 1, "piezas": 1, "pzas": 1, "cada": 1, "bolsa": 1,
+    "sobre": 1, "sobres": 1, "botellas": 1, "rollos": 1, "sabor": 1, "tipo": 1, "granel": 1 };
+  function palabrasDe(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+      .filter(function (w) { return w.length >= 4 && !STOP[w]; });
+  }
+  var DF = {};
+  P.forEach(function (p) {
+    var vistos = {};
+    palabrasDe(p.titulo).forEach(function (w) { if (!vistos[w]) { vistos[w] = 1; DF[w] = (DF[w] || 0) + 1; } });
+  });
+  // dos productos son comparables si comparten al menos dos palabras (producto y marca)
+  function parecido(a, b) {
+    var pa = palabrasDe(a), pb = palabrasDe(b);
+    var n = 0;
+    pa.forEach(function (w) { if (pb.indexOf(w) >= 0) n++; });
+    return n;
+  }
+
+  // Veredicto: lo primero que se ve
+  (function veredicto() {
+    var el = document.getElementById("veredicto");
+    if (!el) return;
+    var caras = promos.filter(function (p) { return p.semaforo === "caro"; }).length;
+    var conv = promos.filter(function (p) { return p.semaforo === "conviene"; }).length;
+    var otras = promos.length - caras - conv;
+    el.innerHTML = '<p class="grande"><b>' + caras + " de " + promos.length + "</b> ofertas de hoy no son oferta: " +
+      "su precio por litro o kilo está entre los más caros de su tipo. <b>" + conv + "</b> sí convienen.</p>" +
+      '<p class="chico">Las otras ' + otras + " no se pueden juzgar con lo que hay hoy. " +
+      "Ese juicio es nuestro, no de Walmart: comparamos cada producto contra otros del mismo tipo y tamaño, no contra el «antes» que anuncia la tienda.</p>";
+  })();
+
+  // Ejemplo de arriba: una pareja real donde la presentacion grande sale mas caro por unidad
+  (function ejemplo() {
+    var el = document.getElementById("ejemplo");
+    var grupos = {};
+    P.forEach(function (p) {
+      if (p.precio_unidad == null || p.categoria === "ofertas") return;
+      var k = p.categoria + "|" + p.unidad;
+      (grupos[k] = grupos[k] || []).push(p);
+    });
+    var mejor = null;
+    Object.keys(grupos).forEach(function (k) {
+      var g = grupos[k];
+      var packs = g.filter(function (p) { return /\d\s*[x×]\s*\d/.test(p.medida || ""); });
+      var sueltos = g.filter(function (p) { return !/\d\s*[x×]\s*\d/.test(p.medida || ""); });
+      if (!packs.length || !sueltos.length) return;
+      var pack = packs.slice().sort(function (x, y) { return x.precio_unidad - y.precio_unidad; })[0];
+      var suelto = sueltos.slice().sort(function (x, y) { return x.precio_unidad - y.precio_unidad; })[0];
+      if (pack.precio_unidad <= suelto.precio_unidad) return;
+      var pct = Math.round((pack.precio_unidad / suelto.precio_unidad - 1) * 100);
+      var par = parecido(pack.titulo, suelto.titulo);
+      if (par < 2) return;
+      if (!mejor || par > mejor.par || (par === mejor.par && pct > mejor.pct)) {
+        mejor = { pack: pack, suelto: suelto, pct: pct, par: par };
+      }
+    });
+    if (mejor) {
+      el.innerHTML = "Ejemplo de lo que hace: <strong>" + esc(mejor.pack.titulo) + "</strong> sale a " +
+        money(mejor.pack.precio_unidad) + " por " + (U[mejor.pack.unidad] || "unidad") + ", y <strong>" +
+        esc(mejor.suelto.titulo) + "</strong> a " + money(mejor.suelto.precio_unidad) + " por " +
+        (U[mejor.suelto.unidad] || "unidad") + ". La presentación grande cuesta " + mejor.pct + "% más por " +
+        (U[mejor.pack.unidad] || "unidad") + ".";
+    } else {
+      el.hidden = true;
+    }
+  })();
 
   // Comparar
   var porCat = {};
@@ -209,6 +329,80 @@
     return "<li>" + esc(p.titulo) + " · " + money(p.precio) + "</li>";
   }).join("");
 
+  // Buscador instantaneo
+  var buscador = document.getElementById("buscar");
+  var listaBusqueda = document.getElementById("lista-busqueda");
+  var bloqueOfertas = document.getElementById("bloque-ofertas");
+  function pintarBusqueda() {
+    var q = sinAcentos(buscador.value.trim());
+    if (q.length < 2) {
+      listaBusqueda.hidden = true; listaBusqueda.innerHTML = "";
+      if (bloqueOfertas) bloqueOfertas.hidden = false;
+      return;
+    }
+    var res = P.filter(function (p) { return sinAcentos(p.titulo).indexOf(q) >= 0; });
+    // cercanía: dónde aparece el término y qué tan corto es el nombre. No por precio:
+    // ordenar por precio hace que todo lo que se ve diga CONVIENE y la etiqueta no sirva.
+    res.sort(function (x, y) {
+      var px = sinAcentos(x.titulo).indexOf(q), py = sinAcentos(y.titulo).indexOf(q);
+      if (px !== py) return px - py;
+      if (x.titulo.length !== y.titulo.length) return x.titulo.length - y.titulo.length;
+      var ua = x.precio_unidad == null ? 1e9 : x.precio_unidad;
+      var ub = y.precio_unidad == null ? 1e9 : y.precio_unidad;
+      return ua - ub;
+    });
+    if (bloqueOfertas) bloqueOfertas.hidden = true;
+    listaBusqueda.hidden = false;
+    listaBusqueda.innerHTML = res.length
+      ? res.slice(0, 25).map(function (p) { return tarjeta(p, p.descuento_pct != null); }).join("")
+      : '<p class="intro">No aparece en lo que se cosechó hoy. Si está en la tienda y no aquí, es que no estaba en las 16 categorías.</p>';
+  }
+  if (buscador) buscador.oninput = pintarBusqueda;
+
+  // Cuanto de la oferta es oferta de verdad
+  var vof = document.getElementById("verdad-oferta");
+  if (vof) {
+    var conPromo = promos.length;
+    var caras = promos.filter(function (p) { return p.semaforo === "caro"; }).length;
+    var conv = promos.filter(function (p) { return p.semaforo === "conviene"; }).length;
+    var dosCapturas = Object.keys(HIST.productos || {}).some(function (k) { return (HIST.productos[k] || []).length > 1; });
+    vof.innerHTML = "De las " + conPromo + " promociones de hoy, " + conv + " quedan por debajo de la mediana de su categoría y " +
+      caras + " siguen por arriba: en esas la rebaja es real pero el precio no conviene. " +
+      (dosCapturas
+        ? "Contra el precio que ya viste antes, la app lo dice en cada tarjeta."
+        : "Cuántas están más baratas que su precio normal <strong>aún no se puede saber</strong>: el histórico empieza hoy. Desde la segunda captura la app lo dirá con el número de la vez anterior, no con el «antes» que anuncia la tienda.");
+  }
+
+  // Ver el grupo completo
+  var modal = document.getElementById("grupo");
+  var modalTitulo = document.getElementById("grupo-titulo");
+  var modalSub = document.getElementById("grupo-sub");
+  var modalLista = document.getElementById("grupo-lista");
+  function abrirGrupo(tipo, idActual) {
+    var g = P.filter(function (p) { return p.tipo === tipo; })
+      .sort(function (x, y) { return x.precio_unidad - y.precio_unidad; });
+    if (!g.length) return;
+    var u = U[g[0].unidad] || "unidad";
+    modalTitulo.textContent = g.length + " del mismo tipo, de más barato a más caro";
+    modalSub.textContent = "Precio por " + u + ". La que estabas viendo va marcada.";
+    modalLista.innerHTML = g.map(function (p) {
+      var html = tarjeta(p, p.descuento_pct != null);
+      return p.id === idActual ? html.replace('class="tarjeta"', 'class="tarjeta tarjeta-yo"') : html;
+    }).join("");
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    modal.scrollTop = 0;
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest(".puesto") : null;
+    if (b) { abrirGrupo(b.getAttribute("data-tipo"), b.getAttribute("data-id")); }
+  });
+  var cerrar = document.getElementById("grupo-cerrar");
+  if (cerrar) cerrar.onclick = function () {
+    modal.hidden = true;
+    document.body.style.overflow = "";
+  };
+
   // Tabs
   var tabs = document.querySelectorAll(".tab");
   Array.prototype.forEach.call(tabs, function (t) {
@@ -223,7 +417,7 @@
   });
 
   pintarChips(); pintarOfertas(); pintarComparar(); pintarLista();
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
 })();
