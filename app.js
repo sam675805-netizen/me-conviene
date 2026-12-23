@@ -50,13 +50,20 @@
         ", " + d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false }) + " h";
     };
 
+    // marca visible de la version cargada: cambia cuando se publica otra, sirve para comprobar la recarga
+    var publi = "";
+    if (meta.publicado) {
+      var pd = new Date(meta.publicado);
+      if (!isNaN(pd.getTime())) publi = ' · datos publicados: <strong>' + fmtFecha(pd) + "</strong>";
+    }
+
     if (ahora >= proxima) {
       el.className = "estado-captura estado-tarde";
       el.innerHTML = "Última captura publicada: <strong>" + fmtFecha(ultima) + "</strong>. " +
-        "La del " + fmtFecha(proxima) + " está <strong>en proceso</strong>: la página sigue mostrando los datos de la última captura publicada, todavía no hay precios nuevos.";
+        "La del " + fmtFecha(proxima) + " está <strong>en proceso</strong>: la página sigue mostrando los datos de la última captura publicada, todavía no hay precios nuevos." + publi;
     } else {
       el.className = "estado-captura";
-      el.innerHTML = "Última captura: <strong>" + fmtFecha(ultima) + "</strong> · Próxima: <strong>" + fmtFecha(proxima) + "</strong>";
+      el.innerHTML = "Última captura: <strong>" + fmtFecha(ultima) + "</strong> · Próxima: <strong>" + fmtFecha(proxima) + "</strong>" + publi;
     }
   })();
 
@@ -375,7 +382,7 @@
     var API = "https://api.github.com/repos/sam675805-netizen/me-conviene/commits?path=datos.js&per_page=1";
     var aviso = false;
 
-    function cargada() { return (meta.fecha || "") + "|" + (meta.hora || ""); }
+    function cargada() { return (meta.fecha || "") + "|" + (meta.hora || "") + "|" + (meta.publicado || ""); }
 
     function fechaTxt(d) {
       return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "") +
@@ -393,44 +400,64 @@
     }
 
     function leerCaptura(txt) {
-      var m = txt.match(/window\.CAPTURA = (\{.*?\});\n/);
-      if (!m) return null;
-      try { var d = JSON.parse(m[1]).meta || {}; return (d.fecha || "") + "|" + (d.hora || ""); } catch (e) { return null; }
+      // fecha y hora de la captura, mas la marca de publicacion del archivo
+      var f = txt.match(/"fecha":"(\d{4}-\d{2}-\d{2})"/);
+      var h = txt.match(/"hora":"([^"]*)"/);
+      if (!f || !h) return null;
+      var p = txt.match(/"publicado":"([^"]*)"/);
+      return f[1] + "|" + h[1] + "|" + (p ? p[1] : "");
     }
 
-    function revisar() {
-      if (!navigator.onLine) return;          // sin internet no se inventa nada
-      var cuando = "";
+    var cuandoPush = "";
+    var temporizador = null;
+
+    function horaPush(cb) {
+      // el tiempo del envio se pregunta solo cuando de verdad hay algo nuevo (no se gasta el limite de GitHub)
       fetch(API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          if (d && d.length && d[0].commit && d[0].commit.committer) {
-            cuando = fechaTxt(new Date(d[0].commit.committer.date));
+          if (d && d.length && d[0].commit && d[0].commit.committer && d[0].commit.committer.date) {
+            cuandoPush = fechaTxt(new Date(d[0].commit.committer.date));
           }
-          return fetch(RAW + "?t=" + Date.now(), { cache: "no-store" });
+          cb();
         })
+        .catch(function () { cb(); });
+    }
+
+    function programar() {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(function () {
+        if (!document.hidden) revisar(); else programar();
+      }, aviso ? 15000 : 40000);
+    }
+
+    function revisar() {
+      if (!navigator.onLine) { programar(); return; }   // sin internet no se inventa nada
+      fetch(RAW + "?t=" + Date.now(), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.text() : null; })
         .then(function (txt) {
-          if (!txt) return;
+          if (!txt) { programar(); return; }
           var enRepo = leerCaptura(txt);
-          if (!enRepo || enRepo === cargada()) return;   // lo que hay en el repositorio es lo que se ve
-          pintar(cuando);
-          // ¿el sitio ya sirve esa version? se pregunta sin cache y, si si, se recarga
-          fetch("datos.js?t=" + Date.now(), { cache: "no-store" })
-            .then(function (r) { return r.text(); })
-            .then(function (servido) {
-              if (leerCaptura(servido) && leerCaptura(servido) !== cargada()) {
-                location.replace(location.pathname + "?v=" + Date.now());
-              }
-            })
-            .catch(function () {});
+          if (!enRepo || enRepo === cargada()) { programar(); return; }   // el repositorio tiene lo mismo que se ve
+          var seguir = function () {
+            pintar(cuandoPush);
+            // ¿el sitio ya sirve esa version? se pregunta sin cache; solo se recarga si sirve lo mismo que el repositorio
+            fetch("datos.js?t=" + Date.now(), { cache: "no-store" })
+              .then(function (r) { return r.text(); })
+              .then(function (servido) {
+                if (leerCaptura(servido) === enRepo) location.replace(location.pathname + "?v=" + Date.now());
+                else programar();
+              })
+              .catch(function () { programar(); });
+          };
+          if (cuandoPush) seguir(); else horaPush(seguir);
         })
-        .catch(function () {});   // si GitHub no contesta, queda la linea por hora
+        .catch(function () { programar(); });   // si GitHub no contesta, queda la linea por hora
     }
 
     revisar();
-    setInterval(function () { if (!document.hidden) revisar(); }, 120000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) revisar(); });
+    programar();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { clearTimeout(temporizador); revisar(); } });
   })();
 
   // Buscador instantaneo
