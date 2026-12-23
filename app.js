@@ -28,7 +28,8 @@
   var promos = P.filter(function (p) { return p.descuento_pct != null; });
 
   document.getElementById("sub").textContent =
-    "Walmart · " + (meta.tienda || "tienda") + " · " + fechaLarga(meta.fecha) + ", " + (meta.hora || "") + " h";
+    "Walmart · " + (meta.tienda || "tienda") + " · " + fechaLarga(meta.fecha) + ", " + (meta.hora || "") + " h" +
+    (meta.precios_anteriores ? " · " + meta.precios_de_hoy + " precios de hoy, " + meta.precios_anteriores + " de la captura anterior" : "");
 
   // Resumen
   function cuenta(s) { return promos.filter(function (p) { return p.semaforo === s; }).length; }
@@ -60,6 +61,10 @@
   function tarjeta(p, mostrarDescuento) {
     var sem = SEM[p.semaforo] || SEM.sin_comparacion;
     var hist = (HIST.productos || {})[p.id] || [];
+    var notaFecha = "";
+    if (p.fecha_precio && meta.fecha && p.fecha_precio !== meta.fecha) {
+      notaFecha = '<div class="nota nota-vieja">Precio de la captura del ' + fechaLarga(p.fecha_precio) + ", no de hoy</div>";
+    }
     var notaHist;
     if (hist.length > 1) {
       var prev = hist[hist.length - 2];
@@ -109,6 +114,7 @@
         avisoPaquete +
         puesto +
         mediana +
+        notaFecha +
         '<div class="nota">' + esc(notaHist) + " · " + esc(p.categoria) + "</div>" +
         (p.url ? '<a class="ver" href="' + esc(p.url) + '" target="_blank" rel="noopener">Ver en Walmart</a>' : "") +
       "</div></article>";
@@ -130,8 +136,8 @@
       : '<p class="intro">Hoy ninguna promoción de esta categoría queda por debajo de la mediana de su categoría. Abajo está el resto, con su razón.</p>';
     var tsi = document.getElementById("titulo-si");
     tsi.textContent = si.length
-      ? "Valen la pena hoy: " + si.length + " de " + l.length
-      : "Ninguna vale la pena hoy (" + l.length + " promociones)";
+      ? "Valen la pena: " + si.length + " de " + l.length
+      : "Ninguna vale la pena (" + l.length + " promociones)";
     var btn = document.getElementById("btn-resto");
     var tresto = document.getElementById("titulo-resto");
     var lresto = document.getElementById("lista-resto");
@@ -177,7 +183,8 @@
     var caras = promos.filter(function (p) { return p.semaforo === "caro"; }).length;
     var conv = promos.filter(function (p) { return p.semaforo === "conviene"; }).length;
     var otras = promos.length - caras - conv;
-    el.innerHTML = '<p class="grande"><b>' + caras + " de " + promos.length + "</b> ofertas de hoy no son oferta: " +
+    var cuando = (meta.precios_anteriores ? "con los precios que tenemos" : "de hoy");
+    el.innerHTML = '<p class="grande"><b>' + caras + " de " + promos.length + "</b> ofertas " + cuando + " no son oferta: " +
       "su precio por litro o kilo está entre los más caros de su tipo. <b>" + conv + "</b> sí convienen.</p>" +
       '<p class="chico">Las otras ' + otras + " no se pueden juzgar con lo que hay hoy. " +
       "Ese juicio es nuestro, no de Walmart: comparamos cada producto contra otros del mismo tipo y tamaño, no contra el «antes» que anuncia la tienda.</p>";
@@ -316,6 +323,8 @@
     ["Capturado", fechaLarga(meta.fecha) + " a las " + (meta.hora || "") + " h"],
     ["Método", meta.metodo || ""],
     ["Productos vistos", String(meta.total || P.length)],
+    ["Precios de hoy", String(meta.precios_de_hoy || 0)],
+    ["Precios de la captura anterior", String(meta.precios_anteriores || 0)],
     ["Con precio por unidad", String(meta.con_precio_unidad || 0)],
     ["Promociones con precio anterior", String(meta.promociones || promos.length)]
   ];

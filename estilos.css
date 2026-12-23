@@ -158,3 +158,5 @@ ul.simple li{margin-bottom:6px}
   content:"ESTA ES LA QUE ESTABAS VIENDO"; position:absolute; top:8px; left:12px;
   font-size:10.5px; font-weight:700; letter-spacing:.4px; color:var(--verde);
 }
+
+.nota-vieja{color:var(--ambar); font-weight:600}
