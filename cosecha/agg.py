@@ -1,4 +1,12 @@
-import json, os, re, glob, statistics
+import json, os, re, glob, statistics, sys, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from grupos import aplicar_grupos
+
+# Uso: python3 agg.py [carpeta_cruda] [fecha AAAA-MM-DD] [hora HH:MM]
+# Por omision lee datos/crudos/<hoy>/ y escribe datos/ y datos.js
+FECHA = sys.argv[2] if len(sys.argv) > 2 else datetime.date.today().isoformat()
+HORA = sys.argv[3] if len(sys.argv) > 3 else datetime.datetime.now().strftime('%H:%M')
+CRUDO = sys.argv[1] if len(sys.argv) > 1 else os.path.join('datos', 'crudos', FECHA)
 
 def money(s):
     if not s: return None
@@ -54,7 +62,7 @@ def parse_size(title):
     return (None, None, None, 'sin contenido neto en el titulo')
 
 items = {}; cats = {}
-for f in sorted(glob.glob('/tmp/wm/datos/*.json')):
+for f in sorted(glob.glob(os.path.join(CRUDO, '*.json'))):
     cat = os.path.basename(f)[:-5]
     try: d = json.load(open(f))
     except Exception as e: print('ERR', f, e); continue
@@ -97,23 +105,7 @@ for iid,r in items.items():
     r['descuento_pct'] = round((1 - r['precio']/r['antes'])*100, 1) if r['antes'] else None
     out.append(r)
 
-# semaforo por categoria y unidad
-for cat in sorted(set(r['categoria'] for r in out)):
-    if cat == 'ofertas': continue
-    for u in ('l','kg'):
-        vals = [r['precio_unidad'] for r in out if r['categoria']==cat and r['unidad']==u and r['precio_unidad']]
-        if len(vals) < 3: continue
-        med = statistics.median(vals)
-        for r in out:
-            if r['categoria']==cat and r['unidad']==u and r['precio_unidad']:
-                ratio = r['precio_unidad']/med
-                r['vs_mediana'] = round((ratio-1)*100, 1)
-                r['semaforo'] = 'conviene' if ratio <= 0.85 else ('caro' if ratio > 1.15 else 'igual')
-for r in out:
-    if not r['precio_unidad']: r['semaforo'] = 'sin_dato'
-    elif r['unidad'] == 'pza': r['semaforo'] = 'sin_comparacion'
-    elif r.get('semaforo') is None: r['semaforo'] = 'sin_comparacion'
-    r.setdefault('vs_mediana', None)
+out = aplicar_grupos(out)
 
 promos = [r for r in out if r['descuento_pct']]
 sin = [r for r in out if not r['precio_unidad']]
@@ -129,17 +121,35 @@ print('--- top promos por descuento con unidad ---')
 for r in sorted([x for x in promos if x['precio_unidad']], key=lambda x:-x['descuento_pct'])[:10]:
     print('%-46s $%-7s antes $%-7s %4s%%  $%s/%s  [%s] %s' % (r['titulo'][:46], r['precio'], r['antes'], r['descuento_pct'], r['precio_unidad'], r['unidad'], r['categoria'], r['semaforo']))
 meta = dict(tienda='SC Salina Cruz II', tienda_id=3929, ciudad='Salina Cruz, Oaxaca', cp='70613',
-            fecha='2026-12-22', hora='15:07', fuente='https://www.walmart.com.mx', metodo='navegador real, sin cuenta, sin carrito',
+            fecha=FECHA, hora=HORA, fuente='https://www.walmart.com.mx', metodo='navegador real, sin cuenta, sin carrito',
             busquedas=sorted(set(c for v in cats.values() for c in v)), total=len(out),
             con_precio_unidad=len([r for r in out if r['precio_unidad']]), sin_tamano=len(sin), promociones=len(promos))
 medianas = {}
-for cat in sorted(set(r['categoria'] for r in out)):
-    if cat == 'ofertas': continue
-    for u in ('l','kg'):
-        vals = [r['precio_unidad'] for r in out if r['categoria']==cat and r['unidad']==u and r['precio_unidad']]
-        if len(vals) >= 3: medianas[cat+'|'+u] = round(statistics.median(vals),2)
-json.dump(dict(meta=meta, medianas=medianas, productos=sorted(out, key=lambda r:(r['categoria'], r['precio_unidad'] or 99999))), open('/tmp/mc/datos/captura-2026-12-22.json','w'), ensure_ascii=False, indent=1)
-json.dump(dict(meta=meta, medianas=medianas), open('/tmp/mc/datos/medianas.json','w'), ensure_ascii=False, indent=1)
-hist = {'productos': {r['id']: [{'fecha':'2026-12-22','precio':r['precio'],'antes':r['antes']}] for r in out}}
-json.dump(hist, open('/tmp/mc/datos/historial.json','w'), ensure_ascii=False, indent=1)
+for r in out:
+    if r.get('tipo') and r.get('mediana_tipo'):
+        medianas[r['tipo']] = r['mediana_tipo']
+json.dump(dict(meta=meta, medianas=medianas, productos=sorted(out, key=lambda r:(r['categoria'], r['precio_unidad'] or 99999))), open(os.path.join('datos', 'captura-%s.json' % FECHA),'w'), ensure_ascii=False, indent=1)
+json.dump(dict(meta=meta, medianas=medianas), open(os.path.join('datos', 'medianas.json'),'w'), ensure_ascii=False, indent=1)
+# historial: se acumula, nunca se sobrescribe
+HIST_PATH = os.path.join('datos', 'historial.json')
+try:
+    hist = json.load(open(HIST_PATH))
+except Exception:
+    hist = {'productos': {}}
+prods = hist.setdefault('productos', {})
+for r in out:
+    ent = prods.setdefault(r['id'], [])
+    if not any(e.get('fecha') == FECHA for e in ent):
+        ent.append({'fecha': FECHA, 'precio': r['precio'], 'antes': r['antes']})
+    ent.sort(key=lambda e: e.get('fecha', ''))
+json.dump(hist, open(HIST_PATH,'w'), ensure_ascii=False, indent=1)
+con_hist = len([1 for v in prods.values() if len(v) > 1])
+print('historial: %s productos, %s con mas de una captura' % (len(prods), con_hist))
 print('archivos escritos')
+
+# datos.js: lo que carga la app
+with open('datos.js', 'w') as f:
+    f.write('// Datos capturados de walmart.com.mx. No editar a mano: lo genera cosecha/agg.py.\n')
+    f.write('window.CAPTURA = ' + json.dumps(dict(meta=meta, medianas=medianas, productos=sorted(out, key=lambda r:(r['categoria'], r['precio_unidad'] or 99999))), ensure_ascii=False, separators=(',',':')) + ';\n')
+    f.write('window.HISTORIAL = ' + json.dumps(hist, ensure_ascii=False, separators=(',',':')) + ';\n')
+print('datos.js escrito')
