@@ -421,6 +421,31 @@
 
     // Lo que de verdad importa: ¿el sitio ya sirve datos distintos a los que tiene esta pagina?
     // Si si, se recarga. Si no, se le pregunta a GitHub por el ultimo envio del archivo de datos.
+    var etiquetaApi = null, ultimaFechaApi = null;
+
+    // Se le pregunta a GitHub por el ultimo envio del archivo de datos. Con ETag, cuando no hay
+    // nada nuevo la respuesta es "no cambio" y no gasta el limite de 60 consultas por hora.
+    function preguntarEnvio(cb) {
+      var cabeceras = { Accept: "application/vnd.github+json" };
+      if (etiquetaApi) cabeceras["If-None-Match"] = etiquetaApi;
+      fetch(API, { cache: "no-store", headers: cabeceras })
+        .then(function (r) {
+          if (r.status === 304) { cb(ultimaFechaApi); return; }
+          if (!r.ok) { cb(ultimaFechaApi); return; }
+          var e = r.headers.get("ETag");
+          if (e) etiquetaApi = e;
+          return r.json().then(function (d) {
+            var f = d && d[0] && d[0].commit && d[0].commit.committer && d[0].commit.committer.date;
+            if (f) ultimaFechaApi = f;
+            cb(ultimaFechaApi);
+          });
+        })
+        .catch(function () {
+          // si el navegador no deja mandar If-None-Match, se pregunta una vez sin el
+          if (etiquetaApi) { etiquetaApi = null; preguntarEnvio(cb); } else { cb(ultimaFechaApi); }
+        });
+    }
+
     function revisar() {
       if (!navigator.onLine) { programar(); return; }   // sin internet no se inventa nada
       fetch("datos.js?t=" + Date.now(), { cache: "no-store" })
@@ -431,18 +456,15 @@
             location.replace(location.pathname + "?v=" + Date.now());
             return;
           }
-          fetch(API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (d) {
-              if (d && d.length && d[0] && d[0].commit && d[0].commit.committer && d[0].commit.committer.date) {
-                var cuando = new Date(d[0].commit.committer.date);
-                var pub = meta.publicado ? new Date(meta.publicado) : null;
-                var referencia = (pub && !isNaN(pub.getTime())) ? pub.getTime() : T0;
-                if (!isNaN(cuando.getTime()) && cuando.getTime() > referencia + 5000) pintar(fechaTxt(cuando));
-              }
-              programar();
-            })
-            .catch(function () { programar(); });
+          preguntarEnvio(function (fecha) {
+            if (fecha) {
+              var cuando = new Date(fecha);
+              var pub = meta.publicado ? new Date(meta.publicado) : null;
+              var referencia = (pub && !isNaN(pub.getTime())) ? pub.getTime() : T0;
+              if (!isNaN(cuando.getTime()) && cuando.getTime() > referencia + 5000) pintar(fechaTxt(cuando));
+            }
+            programar();
+          });
         })
         .catch(function () { programar(); });   // si GitHub no contesta, queda la linea por hora
     }
