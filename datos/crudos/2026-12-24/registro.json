@@ -1,0 +1,10 @@
+{
+  "fecha": "2026-12-24",
+  "reconstruido": false,
+  "cargas": [
+    {"hora_utc": "2026-12-24T16:52:55Z", "que": "tienda 3929, abrir (sin reto)"},
+    {"hora_utc": "2026-12-24T16:53:04Z", "que": "busqueda leche: redirigio a /blocked"},
+    {"hora_utc": "2026-12-24T16:54:26Z", "que": "sigue en /blocked con Verifica tu identidad y MANTEN PRESIONADO"}
+  ],
+  "nota": "Primer reto de verificacion de la corrida. Por la regla de la bitacora se paro ahi y no se insistio. No hay archivos crudos de este dia y no hay precios nuevos."
+}
