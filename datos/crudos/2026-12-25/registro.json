@@ -1,0 +1,10 @@
+{
+  "fecha": "2026-12-25",
+  "reconstruido": false,
+  "cargas": [
+    {"hora_utc": "2026-12-25T15:42:47Z", "que": "tienda 3929, abrir (sin reto)"},
+    {"hora_utc": "2026-12-25T15:43:43Z", "que": "busqueda leche: redirigio a /blocked"},
+    {"hora_utc": "2026-12-25T15:44:27Z", "que": "sigue en /blocked con Verifica tu identidad y MANTEN PRESIONADO"}
+  ],
+  "nota": "Segundo dia seguido con el mismo reto en la primera busqueda. Por la regla se paro ahi y no se insistio. No hay archivos crudos ni precios nuevos del 25 de diciembre."
+}
